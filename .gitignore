@@ -1,0 +1,7 @@
+# Ignore all source & build files (binary-only release repo)
+*
+!.gitignore
+!README.md
+!dist/
+!dist/SecureStego.exe
+!dist/SecureStego.apk
