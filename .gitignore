@@ -1,7 +1,13 @@
-# Ignore all source & build files (binary-only release repo)
-*
-!.gitignore
-!README.md
-!dist/
-!dist/SecureStego.exe
-!dist/SecureStego.apk
+# Python & PyInstaller build artifacts
+__pycache__/
+*.py[cod]
+build/
+*.spec
+
+# Android build & local SDK path
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.iml
+.idea/
