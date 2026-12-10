@@ -7,6 +7,7 @@
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
         android:label="SecureStego"
+        android:largeHeap="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.SecureStego">
         <activity

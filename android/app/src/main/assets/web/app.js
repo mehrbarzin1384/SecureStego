@@ -275,15 +275,18 @@
     if (!layers.length) return showToast("حداقل یک الگوریتم رمزنگاری انتخاب کنید.", "error");
 
     let textContent = "";
-    let filesPayload = [];
 
     if (payloadMode === "text") {
       textContent = $("secretTextInput").value;
       if (!textContent.trim()) return showToast("متن محرمانه خالی است.", "error");
     } else {
       if (!payloadFiles.length) return showToast("حداقل یک فایل اضافه کنید.", "error");
-      for (const f of payloadFiles) {
-        filesPayload.push({ name: f.name, b64: await fileToBase64(f) });
+      const totalBytes = getPayloadByteSize();
+      if (carrierMaxBytes && totalBytes > carrierMaxBytes * 1.15) {
+        return showToast(
+          `حجم فایل‌ها (${formatBytes(totalBytes)}) بیشتر از ظرفیت تصویر پایه (${formatBytes(carrierMaxBytes)}) است! تصویر پایه بزرگ‌تری انتخاب کنید.`,
+          "error"
+        );
       }
     }
 
@@ -292,21 +295,37 @@
     $("embedProgressCard").classList.remove("hidden");
     $("embedResultBanner").classList.add("hidden");
     $("embedProgressBar").style.width = "0%";
+    $("embedProgressBar").style.background = "";
     $("embedProgressPct").textContent = "0%";
+    $("embedProgressMsg").style.color = "";
     $("embedProgressMsg").textContent = "در حال پردازش...";
 
+    let sessionId = "";
     try {
+      sessionId = Bridge.beginEmbedSession();
+      if (payloadMode === "files") {
+        for (let i = 0; i < payloadFiles.length; i++) {
+          const f = payloadFiles[i];
+          $("embedProgressMsg").textContent = `در حال آماده‌سازی فایل ${i + 1} از ${payloadFiles.length}...`;
+          const b64 = await fileToBase64(f);
+          if (!Bridge.addEmbedFile(sessionId, f.name, b64)) {
+            throw new Error("خطا در ارسال فایل به موتور رمزنگاری");
+          }
+        }
+      }
+
       const startRes = JSON.parse(
-        Bridge.startEmbed(
+        Bridge.startEmbedSession(
+          sessionId,
           carrierB64,
           carrierFile.name,
           pw,
           payloadMode,
           textContent,
-          layers.join(","),
-          JSON.stringify(filesPayload)
+          layers.join(",")
         )
       );
+      sessionId = "";
       await pollJob(
         startRes.job_id,
         (pct, msg) => {
@@ -321,10 +340,19 @@
           showToast("تصویر رمزنگاری‌شده آماده ذخیره است!", "success");
         },
         (errMsg) => {
+          $("embedProgressBar").style.background = "#ef4444";
+          $("embedProgressMsg").style.color = "#fca5a5";
+          $("embedProgressMsg").textContent = `❌ ${errMsg}`;
           showToast(errMsg, "error");
         }
       );
     } catch (err) {
+      if (sessionId) {
+        try { Bridge.cancelEmbedSession(sessionId); } catch (_) {}
+      }
+      $("embedProgressBar").style.background = "#ef4444";
+      $("embedProgressMsg").style.color = "#fca5a5";
+      $("embedProgressMsg").textContent = `❌ ${err.message}`;
       showToast(err.message, "error");
     } finally {
       btn.disabled = false;

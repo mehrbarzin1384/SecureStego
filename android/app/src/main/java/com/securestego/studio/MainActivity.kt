@@ -32,6 +32,7 @@ class MainActivity : Activity() {
 
     private val jobs = ConcurrentHashMap<String, JSONObject>()
     private val results = ConcurrentHashMap<String, ResultEntry>()
+    private val embedSessions = ConcurrentHashMap<String, MutableList<Pair<String, ByteArray>>>()
     private val rateLimiter = RateLimiter(5, 60)
 
     companion object {
@@ -155,15 +156,38 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun startEmbed(
+        fun beginEmbedSession(): String {
+            val sid = UUID.randomUUID().toString().replace("-", "")
+            embedSessions[sid] = mutableListOf()
+            return sid
+        }
+
+        @JavascriptInterface
+        fun addEmbedFile(sessionId: String, name: String, b64: String): Boolean {
+            val list = embedSessions[sessionId] ?: return false
+            val bytes = Base64.decode(b64, Base64.DEFAULT)
+            synchronized(list) {
+                list.add(name to bytes)
+            }
+            return true
+        }
+
+        @JavascriptInterface
+        fun cancelEmbedSession(sessionId: String) {
+            embedSessions.remove(sessionId)
+        }
+
+        @JavascriptInterface
+        fun startEmbedSession(
+            sessionId: String,
             carrierB64: String,
             carrierName: String,
             password: String,
             mode: String,
             textContent: String,
-            layersCsv: String,
-            filesJson: String
+            layersCsv: String
         ): String {
+            val stagedFiles = embedSessions.remove(sessionId) ?: emptyList()
             val jobId = UUID.randomUUID().toString().replace("-", "")
             jobs[jobId] = JSONObject().apply {
                 put("status", "running")
@@ -186,21 +210,16 @@ class MainActivity : Activity() {
                         dataType = "text"
                         ext = ".txt"
                     } else {
-                        val arr = JSONArray(filesJson)
-                        val filePairs = mutableListOf<Pair<String, ByteArray>>()
-                        for (i in 0 until arr.length()) {
-                            val obj = arr.getJSONObject(i)
-                            val name = obj.getString("name")
-                            val content = Base64.decode(obj.getString("b64"), Base64.DEFAULT)
-                            filePairs.add(name to content)
+                        if (stagedFiles.isEmpty()) {
+                            throw IllegalArgumentException("حداقل یک فایل برای پنهان‌سازی انتخاب کنید.")
                         }
-                        if (filePairs.size == 1) {
-                            rawData = filePairs[0].second
+                        if (stagedFiles.size == 1) {
+                            rawData = stagedFiles[0].second
                             dataType = "file"
-                            val dot = filePairs[0].first.lastIndexOf('.')
-                            ext = if (dot >= 0) filePairs[0].first.substring(dot) else ".bin"
+                            val dot = stagedFiles[0].first.lastIndexOf('.')
+                            ext = if (dot >= 0) stagedFiles[0].first.substring(dot) else ".bin"
                         } else {
-                            rawData = ZipHelper.packFiles(filePairs)
+                            rawData = ZipHelper.packFiles(stagedFiles)
                             dataType = "file"
                             ext = ".zip"
                         }

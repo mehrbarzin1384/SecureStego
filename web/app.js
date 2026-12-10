@@ -301,6 +301,13 @@
       fd.append("text_content", txt);
     } else {
       if (!payloadFiles.length) return showToast("حداقل یک فایل اضافه کنید.", "error");
+      const totalBytes = getPayloadByteSize();
+      if (carrierMaxBytes && totalBytes > carrierMaxBytes * 1.15) {
+        return showToast(
+          `حجم فایل‌ها (${formatBytes(totalBytes)}) بیشتر از ظرفیت تصویر پایه (${formatBytes(carrierMaxBytes)}) است! تصویر پایه بزرگ‌تری انتخاب کنید.`,
+          "error"
+        );
+      }
       payloadFiles.forEach((f) => fd.append("files", f));
     }
 
@@ -309,7 +316,9 @@
     $("embedProgressCard").classList.remove("hidden");
     $("embedResultBanner").classList.add("hidden");
     $("embedProgressBar").style.width = "0%";
+    $("embedProgressBar").style.background = "";
     $("embedProgressPct").textContent = "0%";
+    $("embedProgressMsg").style.color = "";
     $("embedProgressMsg").textContent = "در حال ارسال اطلاعات...";
 
     try {
@@ -329,6 +338,9 @@
           showToast("تصویر رمزنگاری‌شده آماده دانلود است!", "success");
         },
         (errMsg) => {
+          $("embedProgressBar").style.background = "#ef4444";
+          $("embedProgressMsg").style.color = "#fca5a5";
+          $("embedProgressMsg").textContent = `❌ ${errMsg}`;
           showToast(errMsg, "error");
         }
       );

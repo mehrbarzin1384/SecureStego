@@ -499,6 +499,7 @@ object FastStegoEngine {
         val h = bmp.height
         val argb = IntArray(w * h)
         bmp.getPixels(argb, 0, w, 0, 0, w, h)
+        bmp.recycle()
 
         val totalChannels = w * h * 3
         progressCb?.invoke(5, "آماده‌سازی بایت‌های رمزنگاری‌شده...")
@@ -506,7 +507,6 @@ object FastStegoEngine {
         val totalBits = fullPayload.size * 8
 
         if (totalBits > totalChannels) {
-            bmp.recycle()
             val maxKb = totalChannels / 8.0 / 1024.0
             val needKb = totalBits / 8.0 / 1024.0
             throw IllegalArgumentException(
@@ -537,10 +537,11 @@ object FastStegoEngine {
         }
 
         progressCb?.invoke(85, "ساخت خروجی PNG بدون افت کیفیت...")
-        bmp.setPixels(argb, 0, w, 0, 0, w, h)
+        val outBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        outBmp.setPixels(argb, 0, w, 0, 0, w, h)
         val out = ByteArrayOutputStream()
-        bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-        bmp.recycle()
+        outBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+        outBmp.recycle()
 
         progressCb?.invoke(100, "تصویر استگانوگرافی با موفقیت ساخته شد.")
         return out.toByteArray()
@@ -658,6 +659,7 @@ object ZipHelper {
     fun packFiles(files: List<Pair<String, ByteArray>>): ByteArray {
         val baos = ByteArrayOutputStream()
         ZipOutputStream(baos).use { zos ->
+            zos.setLevel(0)
             val used = mutableSetOf<String>()
             for ((name, content) in files) {
                 val base = name.replace("\\", "/").substringAfterLast("/").ifEmpty { "file.bin" }

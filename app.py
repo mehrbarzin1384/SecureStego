@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import uuid
 import webbrowser
 from pathlib import Path
@@ -379,8 +380,13 @@ async def download_result(
         filename = item["filename"]
         mime = item["mime"]
 
+    ascii_fallback = filename.encode("ascii", errors="ignore").decode("ascii").strip()
+    if not ascii_fallback or ascii_fallback.startswith("."):
+        ext = Path(filename).suffix or ".bin"
+        ascii_fallback = f"secure_output{ext}"
+    encoded_name = urllib.parse.quote(filename, safe="")
     headers = {
-        "Content-Disposition": f'attachment; filename="{filename}"',
+        "Content-Disposition": f'attachment; filename="{ascii_fallback}"; filename*=UTF-8\'\'{encoded_name}',
         "Cache-Control": "no-store",
     }
     return Response(content=data, media_type=mime, headers=headers)
